@@ -1,0 +1,27 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<style>
+.background { fill: #FFFFFF; }
+.grid { fill: #F5F5F5; }
+.axis { fill: #DDDDDD; }
+@media (prefers-color-scheme: dark) {
+  .background { fill: #000000; }
+  .grid { fill: #262626; }
+  .axis { fill: #4D4D4D; }
+}
+</style>
+<g clip-path="url(#clip0_2202_101)">
+<rect class="background" width="200" height="200"/>
+<rect class="grid" y="39.5556" width="200" height="14.2222"/>
+<rect class="grid" y="146.222" width="200" height="14.2222"/>
+<rect class="axis" x="92.8889" width="14.2222" height="200"/>
+<rect class="grid" x="144.444" width="14.2222" height="200"/>
+<rect class="grid" x="41.3333" width="14.2222" height="200"/>
+<rect class="axis" y="92.8889" width="200" height="14.2222"/>
+<path d="M200 20.1104C168.078 20.1104 147.114 27.6623 133.141 40.7324C119.076 53.8881 110.969 73.6721 107.035 100.53C102.857 129.056 93.236 152.474 75.5186 168.703C57.7366 184.991 32.8174 193.11 0 193.11V178.89C30.5159 178.89 51.5518 171.372 65.9141 158.217C80.3407 145.002 89.0537 125.171 92.9648 98.4697C97.1203 70.1011 106.014 46.6352 123.427 30.3477C140.931 13.9745 165.922 5.88965 200 5.88965V20.1104Z" fill="#FF0000"/>
+</g>
+<defs>
+<clipPath id="clip0_2202_101">
+<rect width="200" height="200" rx="60" fill="white"/>
+</clipPath>
+</defs>
+</svg>
