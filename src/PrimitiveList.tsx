@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import ShapeItem from './ShapeItem';
-import type { Shape } from './types';
+import PrimitiveItem from './PrimitiveItem';
+import type { Primitive } from './types';
 
-function moveTo(shapes: Shape[], id: string, index: number) {
-  const shape = shapes.find((s) => s.id === id)!;
-  const rest = shapes.filter((s) => s.id !== id);
-  return [...rest.slice(0, index), shape, ...rest.slice(index)];
+function moveTo(primitives: Primitive[], id: string, index: number) {
+  const primitive = primitives.find((p) => p.id === id)!;
+  const rest = primitives.filter((p) => p.id !== id);
+  return [...rest.slice(0, index), primitive, ...rest.slice(index)];
 }
 
 type Drag = {
@@ -21,13 +21,13 @@ function slide(row: HTMLElement, from: number) {
   row.animate(keyframes, options);
 }
 
-type ShapeListProps = {
-  shapes: Shape[];
+type PrimitiveListProps = {
+  primitives: Primitive[];
   foreground: string;
-  onUpdate: (update: (shapes: Shape[]) => Shape[]) => void;
+  onUpdate: (update: (primitives: Primitive[]) => Primitive[]) => void;
 };
 
-export default function ShapeList({ shapes, foreground, onUpdate }: ShapeListProps) {
+export default function PrimitiveList({ primitives, foreground, onUpdate }: PrimitiveListProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -86,9 +86,9 @@ export default function ShapeList({ shapes, foreground, onUpdate }: ShapeListPro
 
       const index = rows().filter(isOtherRowAbovePointer).length;
 
-      onUpdate((shapes) => {
-        const currentIndex = shapes.findIndex((s) => s.id === id);
-        return currentIndex === index ? shapes : moveTo(shapes, id, index);
+      onUpdate((primitives) => {
+        const currentIndex = primitives.findIndex((p) => p.id === id);
+        return currentIndex === index ? primitives : moveTo(primitives, id, index);
       });
     }
 
@@ -116,15 +116,17 @@ export default function ShapeList({ shapes, foreground, onUpdate }: ShapeListPro
 
   return (
     <ul ref={list}>
-      {shapes.map((shape) => (
-        <ShapeItem
-          key={shape.id}
-          shape={shape}
+      {primitives.map((primitive) => (
+        <PrimitiveItem
+          key={primitive.id}
+          primitive={primitive}
           foreground={foreground}
-          dragging={shape.id === dragging}
-          onChange={(shape) => onUpdate((shapes) => shapes.map((s) => (s.id === shape.id ? shape : s)))}
-          onDelete={() => onUpdate((shapes) => shapes.filter((s) => s.id !== shape.id))}
-          onDragStart={(event) => startDrag(shape.id, event)}
+          dragging={primitive.id === dragging}
+          onChange={(primitive) =>
+            onUpdate((primitives) => primitives.map((p) => (p.id === primitive.id ? primitive : p)))
+          }
+          onDelete={() => onUpdate((primitives) => primitives.filter((p) => p.id !== primitive.id))}
+          onDragStart={(event) => startDrag(primitive.id, event)}
         />
       ))}
     </ul>

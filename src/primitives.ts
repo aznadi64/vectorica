@@ -1,6 +1,6 @@
-import type { Canvas, Shape, ShapeType } from './types';
+import type { Canvas, Primitive, PrimitiveType } from './types';
 
-export const SHAPE_TYPES: ShapeType[] = [
+export const PRIMITIVE_TYPES: PrimitiveType[] = [
   'point',
   'segment',
   'vector',
@@ -12,7 +12,7 @@ export const SHAPE_TYPES: ShapeType[] = [
   'label',
 ];
 
-export function createShape(type: ShapeType): Shape {
+export function createPrimitive(type: PrimitiveType): Primitive {
   const base = { id: crypto.randomUUID(), color: null, hidden: false };
 
   switch (type) {
@@ -61,6 +61,6 @@ export function createCanvas(name: string): Canvas {
     yunit: 20,
     grid: true,
     axes: true,
-    shapes: [],
+    primitives: [],
   };
 }

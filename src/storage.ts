@@ -1,6 +1,6 @@
-import { createCanvas, SHAPE_TYPES } from './shapes';
+import { createCanvas, PRIMITIVE_TYPES } from './primitives';
 import type { Theme } from './theme';
-import type { Canvas, Shape } from './types';
+import type { Canvas, Primitive } from './types';
 
 const CANVASES_KEY = 'vectorica:canvases';
 const CURRENT_CANVAS_ID_KEY = 'vectorica:current-canvas-id';
@@ -16,12 +16,12 @@ function isCanvas(value: any): value is Canvas {
     Number.isFinite(value.ymax) &&
     Number.isFinite(value.xunit) &&
     Number.isFinite(value.yunit) &&
-    Array.isArray(value.shapes)
+    Array.isArray(value.primitives)
   );
 }
 
-function isShape(value: any): value is Shape {
-  return typeof value?.id === 'string' && SHAPE_TYPES.includes(value.type);
+function isPrimitive(value: any): value is Primitive {
+  return typeof value?.id === 'string' && PRIMITIVE_TYPES.includes(value.type);
 }
 
 export function loadCanvases(): Canvas[] {
@@ -30,7 +30,7 @@ export function loadCanvases(): Canvas[] {
 
     const canvases = (Array.isArray(savedCanvases) ? savedCanvases : [])
       .filter(isCanvas)
-      .map((canvas) => ({ ...canvas, shapes: canvas.shapes.filter(isShape) }));
+      .map((canvas) => ({ ...canvas, primitives: canvas.primitives.filter(isPrimitive) }));
 
     if (canvases.length > 0) {
       return canvases;

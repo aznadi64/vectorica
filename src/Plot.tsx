@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import { tryParse } from './parser';
 import type { PLOT_COLORS, Theme } from './theme';
-import type { Canvas, Coord, Shape } from './types';
+import type { Canvas, Coord, Primitive } from './types';
 
 export function plotSize(canvas: Canvas) {
   return {
@@ -88,22 +88,40 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
     return path;
   }
 
-  function renderShape(shape: Shape) {
-    const { id } = shape;
-    const color = shape.color ?? colors.foreground;
+  function renderPrimitive(primitive: Primitive) {
+    const { id } = primitive;
+    const color = primitive.color ?? colors.foreground;
 
-    switch (shape.type) {
+    switch (primitive.type) {
       case 'point':
-        return <circle key={id} cx={X(shape.x)} cy={Y(shape.y)} r={3} fill={color} />;
+        return <circle key={id} cx={X(primitive.x)} cy={Y(primitive.y)} r={3} fill={color} />;
 
       case 'segment':
-        return <line key={id} x1={X(shape.x1)} y1={Y(shape.y1)} x2={X(shape.x2)} y2={Y(shape.y2)} stroke={color} />;
+        return (
+          <line
+            key={id}
+            x1={X(primitive.x1)}
+            y1={Y(primitive.y1)}
+            x2={X(primitive.x2)}
+            y2={Y(primitive.y2)}
+            stroke={color}
+          />
+        );
 
       case 'vector':
-        return <Vector key={id} x1={X(shape.x1)} y1={Y(shape.y1)} x2={X(shape.x2)} y2={Y(shape.y2)} color={color} />;
+        return (
+          <Vector
+            key={id}
+            x1={X(primitive.x1)}
+            y1={Y(primitive.y1)}
+            x2={X(primitive.x2)}
+            y2={Y(primitive.y2)}
+            color={color}
+          />
+        );
 
       case 'line': {
-        const { a, b } = shape;
+        const { a, b } = primitive;
 
         return (
           <line
@@ -121,27 +139,27 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
         return (
           <ellipse
             key={id}
-            cx={X(shape.cx)}
-            cy={Y(shape.cy)}
-            rx={shape.r * canvas.xunit}
-            ry={shape.r * canvas.yunit}
+            cx={X(primitive.cx)}
+            cy={Y(primitive.cy)}
+            rx={primitive.r * canvas.xunit}
+            ry={primitive.r * canvas.yunit}
             stroke={color}
           />
         );
 
       case 'polyline':
-        return <polyline key={id} points={toPoints(shape.points)} stroke={color} />;
+        return <polyline key={id} points={toPoints(primitive.points)} stroke={color} />;
 
       case 'polygon':
-        return <polygon key={id} points={toPoints(shape.points)} stroke={color} />;
+        return <polygon key={id} points={toPoints(primitive.points)} stroke={color} />;
 
       case 'function':
-        return <path key={id} d={functionPath(shape.expression)} stroke={color} />;
+        return <path key={id} d={functionPath(primitive.expression)} stroke={color} />;
 
       case 'label':
         return (
-          <text key={id} x={X(shape.x)} y={Y(shape.y)} fontSize={shape.size} fill={color}>
-            {shape.text}
+          <text key={id} x={X(primitive.x)} y={Y(primitive.y)} fontSize={primitive.size} fill={color}>
+            {primitive.text}
           </text>
         );
     }
@@ -189,7 +207,7 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
         </g>
       )}
 
-      {canvas.shapes.filter((shape) => !shape.hidden).map(renderShape)}
+      {canvas.primitives.filter((primitive) => !primitive.hidden).map(renderPrimitive)}
     </svg>
   );
 }

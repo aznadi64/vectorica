@@ -1,7 +1,7 @@
 import { Field, NumberField } from './Field';
 import Icon from './Icon';
 import { tryParse } from './parser';
-import type { Coord, Shape } from './types';
+import type { Coord, Primitive } from './types';
 
 type CoordinatesProps = {
   x: number;
@@ -50,27 +50,34 @@ function Points({ points, min, onChange }: PointsProps) {
   );
 }
 
-type ShapeItemProps = {
-  shape: Shape;
+type PrimitiveItemProps = {
+  primitive: Primitive;
   foreground: string;
   dragging: boolean;
-  onChange: (shape: Shape) => void;
+  onChange: (primitive: Primitive) => void;
   onDelete: () => void;
   onDragStart: (event: React.PointerEvent) => void;
 };
 
-export default function ShapeItem({ shape, foreground, dragging, onChange, onDelete, onDragStart }: ShapeItemProps) {
+export default function PrimitiveItem({
+  primitive,
+  foreground,
+  dragging,
+  onChange,
+  onDelete,
+  onDragStart,
+}: PrimitiveItemProps) {
   function inputs() {
-    switch (shape.type) {
+    switch (primitive.type) {
       case 'point':
-        return <Coordinates x={shape.x} y={shape.y} onChange={(x, y) => onChange({ ...shape, x, y })} />;
+        return <Coordinates x={primitive.x} y={primitive.y} onChange={(x, y) => onChange({ ...primitive, x, y })} />;
 
       case 'segment':
       case 'vector':
         return (
           <>
-            <Coordinates x={shape.x1} y={shape.y1} onChange={(x1, y1) => onChange({ ...shape, x1, y1 })} />
-            <Coordinates x={shape.x2} y={shape.y2} onChange={(x2, y2) => onChange({ ...shape, x2, y2 })} />
+            <Coordinates x={primitive.x1} y={primitive.y1} onChange={(x1, y1) => onChange({ ...primitive, x1, y1 })} />
+            <Coordinates x={primitive.x2} y={primitive.y2} onChange={(x2, y2) => onChange({ ...primitive, x2, y2 })} />
           </>
         );
 
@@ -78,9 +85,9 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
         return (
           <>
             <span>y =</span>
-            <NumberField value={shape.a} onChange={(a) => onChange({ ...shape, a })} />
+            <NumberField value={primitive.a} onChange={(a) => onChange({ ...primitive, a })} />
             <span>x +</span>
-            <NumberField value={shape.b} onChange={(b) => onChange({ ...shape, b })} />
+            <NumberField value={primitive.b} onChange={(b) => onChange({ ...primitive, b })} />
           </>
         );
 
@@ -88,9 +95,9 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
         return (
           <>
             <span>center</span>
-            <Coordinates x={shape.cx} y={shape.cy} onChange={(cx, cy) => onChange({ ...shape, cx, cy })} />
+            <Coordinates x={primitive.cx} y={primitive.cy} onChange={(cx, cy) => onChange({ ...primitive, cx, cy })} />
             <span>radius</span>
-            <NumberField value={shape.r} min={0} onChange={(r) => onChange({ ...shape, r })} />
+            <NumberField value={primitive.r} min={0} onChange={(r) => onChange({ ...primitive, r })} />
           </>
         );
 
@@ -98,9 +105,9 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
       case 'polygon':
         return (
           <Points
-            points={shape.points}
-            min={shape.type === 'polygon' ? 3 : 2}
-            onChange={(points) => onChange({ ...shape, points })}
+            points={primitive.points}
+            min={primitive.type === 'polygon' ? 3 : 2}
+            onChange={(points) => onChange({ ...primitive, points })}
           />
         );
 
@@ -108,10 +115,10 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
         return (
           <Field
             multiline
-            value={shape.expression}
+            value={primitive.expression}
             format={(expression: string) => expression}
             parse={(text: string) => (tryParse(text) === null ? null : text)}
-            onChange={(expression) => onChange({ ...shape, expression })}
+            onChange={(expression) => onChange({ ...primitive, expression })}
           />
         );
 
@@ -120,15 +127,15 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
           <>
             <Field
               multiline
-              value={shape.text}
+              value={primitive.text}
               format={(text: string) => text}
               parse={(text: string) => text}
-              onChange={(text) => onChange({ ...shape, text })}
+              onChange={(text) => onChange({ ...primitive, text })}
             />
             <span>at</span>
-            <Coordinates x={shape.x} y={shape.y} onChange={(x, y) => onChange({ ...shape, x, y })} />
+            <Coordinates x={primitive.x} y={primitive.y} onChange={(x, y) => onChange({ ...primitive, x, y })} />
             <span>size</span>
-            <NumberField value={shape.size} min={0} onChange={(size) => onChange({ ...shape, size })} />
+            <NumberField value={primitive.size} min={0} onChange={(size) => onChange({ ...primitive, size })} />
           </>
         );
     }
@@ -136,15 +143,15 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
 
   return (
     <li
-      className={['shape', shape.hidden && 'hidden', dragging && 'dragging'].filter(Boolean).join(' ')}
-      data-id={shape.id}
+      className={['primitive', primitive.hidden && 'hidden', dragging && 'dragging'].filter(Boolean).join(' ')}
+      data-id={primitive.id}
     >
       <input
         type="color"
-        value={shape.color ?? foreground}
-        onChange={(event) => onChange({ ...shape, color: event.target.value })}
+        value={primitive.color ?? foreground}
+        onChange={(event) => onChange({ ...primitive, color: event.target.value })}
       />
-      <Icon name={shape.type} color={shape.color ?? foreground} />
+      <Icon name={primitive.type} color={primitive.color ?? foreground} />
       <div className="inputs">{inputs()}</div>
       <div className="actions">
         <button className="button subtle drag" title="Drag to reorder" onPointerDown={onDragStart}>
@@ -152,10 +159,10 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
         </button>
         <button
           className="button subtle"
-          title={shape.hidden ? 'Show' : 'Hide'}
-          onClick={() => onChange({ ...shape, hidden: !shape.hidden })}
+          title={primitive.hidden ? 'Show' : 'Hide'}
+          onClick={() => onChange({ ...primitive, hidden: !primitive.hidden })}
         >
-          <Icon name={shape.hidden ? 'hidden' : 'visible'} />
+          <Icon name={primitive.hidden ? 'hidden' : 'visible'} />
         </button>
         <button className="button subtle delete" title="Delete" onClick={onDelete}>
           <Icon name="delete" />

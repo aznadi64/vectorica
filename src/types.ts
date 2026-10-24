@@ -6,7 +6,7 @@ type Base = {
   hidden: boolean;
 };
 
-export type Shape = Base &
+export type Primitive = Base &
   (
     | { type: 'point'; x: number; y: number }
     | { type: 'segment'; x1: number; y1: number; x2: number; y2: number }
@@ -19,7 +19,7 @@ export type Shape = Base &
     | { type: 'label'; text: string; x: number; y: number; size: number }
   );
 
-export type ShapeType = Shape['type'];
+export type PrimitiveType = Primitive['type'];
 
 export type Canvas = {
   id: string;
@@ -32,5 +32,5 @@ export type Canvas = {
   yunit: number;
   grid: boolean;
   axes: boolean;
-  shapes: Shape[];
+  primitives: Primitive[];
 };

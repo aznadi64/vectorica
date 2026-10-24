@@ -179,7 +179,7 @@ section {
     gap: 8px;
   }
 
-  .add-shape {
+  .add-primitive {
     display: flex;
     gap: 4px;
   }
@@ -282,7 +282,7 @@ ul {
   list-style: none;
 }
 
-.shape {
+.primitive {
   display: flex;
   align-items: center;
   gap: 8px;
