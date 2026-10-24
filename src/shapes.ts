@@ -8,6 +8,7 @@ export const SHAPE_TYPES: ShapeType[] = [
   'circle',
   'polyline',
   'polygon',
+  'function',
   'label',
 ];
 
@@ -39,6 +40,9 @@ export function createShape(type: ShapeType): Shape {
           [2, 0],
         ],
       };
+
+    case 'function':
+      return { ...base, type, expression: 'sin(x)' };
 
     case 'label':
       return { ...base, type, text: 'Text', x: 0, y: 0 };

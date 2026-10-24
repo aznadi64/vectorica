@@ -1,5 +1,6 @@
 import { Field, NumberField } from './Field';
 import Icon from './Icon';
+import { tryParse } from './parser';
 import type { Coord, Shape } from './types';
 
 type CoordinatesProps = {
@@ -100,6 +101,16 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
             points={shape.points}
             min={shape.type === 'polygon' ? 3 : 2}
             onChange={(points) => onChange({ ...shape, points })}
+          />
+        );
+
+      case 'function':
+        return (
+          <Field
+            value={shape.expression}
+            format={(expression: string) => expression}
+            parse={(text: string) => (tryParse(text) === null ? null : text)}
+            onChange={(expression) => onChange({ ...shape, expression })}
           />
         );
 

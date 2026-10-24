@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { tryParse } from './parser';
 import type { PLOT_COLORS, Theme } from './theme';
 import type { Canvas, Coord, Shape } from './types';
 
@@ -61,6 +62,32 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
 
   const toPoints = (points: Coord[]) => points.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ');
 
+  function functionPath(expression: string) {
+    const func = tryParse(expression);
+
+    if (func === null) {
+      return '';
+    }
+
+    const sampleCount = width * 2; // 2 samples per px
+    const margin = canvas.ymax - canvas.ymin;
+
+    let path = '';
+    let previousVisible = false;
+
+    for (let i = 0; i <= sampleCount; i++) {
+      const x = canvas.xmin + (i / sampleCount) * (canvas.xmax - canvas.xmin);
+      const y = func(x);
+      const visible = Number.isFinite(y) && canvas.ymin - margin < y && y < canvas.ymax + margin;
+      if (visible) {
+        path += `${previousVisible ? 'L' : 'M'}${X(x)},${Y(y)} `;
+      }
+      previousVisible = visible;
+    }
+
+    return path;
+  }
+
   function renderShape(shape: Shape) {
     const { id } = shape;
     const color = shape.color ?? colors.foreground;
@@ -107,6 +134,9 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
 
       case 'polygon':
         return <polygon key={id} points={toPoints(shape.points)} stroke={color} />;
+
+      case 'function':
+        return <path key={id} d={functionPath(shape.expression)} stroke={color} />;
 
       case 'label':
         return (
