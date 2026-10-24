@@ -45,7 +45,7 @@ export function createShape(type: ShapeType): Shape {
       return { ...base, type, expression: 'sin(x)' };
 
     case 'label':
-      return { ...base, type, text: 'Text', x: 0, y: 0 };
+      return { ...base, type, text: 'Text', x: 0, y: 0, size: 12 };
   }
 }
 

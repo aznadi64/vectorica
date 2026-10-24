@@ -140,7 +140,7 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
 
       case 'label':
         return (
-          <text key={id} x={X(shape.x)} y={Y(shape.y)} fill={color}>
+          <text key={id} x={X(shape.x)} y={Y(shape.y)} fontSize={shape.size} fill={color}>
             {shape.text}
           </text>
         );
@@ -169,7 +169,6 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
       strokeLinecap="round"
       strokeLinejoin="round"
       fontFamily="'Times New Roman', serif"
-      fontSize={18}
       textAnchor="middle"
       dominantBaseline="central"
     >

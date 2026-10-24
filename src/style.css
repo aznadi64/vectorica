@@ -103,7 +103,7 @@ textarea {
 }
 
 textarea {
-  flex: 1 1 0;
+  flex: 1 1 100%;
   resize: none;
 }
 

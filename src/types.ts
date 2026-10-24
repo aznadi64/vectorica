@@ -16,7 +16,7 @@ export type Shape = Base &
     | { type: 'polyline'; points: Coord[] }
     | { type: 'polygon'; points: Coord[] }
     | { type: 'function'; expression: string }
-    | { type: 'label'; text: string; x: number; y: number }
+    | { type: 'label'; text: string; x: number; y: number; size: number }
   );
 
 export type ShapeType = Shape['type'];

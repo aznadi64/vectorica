@@ -119,6 +119,7 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
         return (
           <>
             <Field
+              multiline
               value={shape.text}
               format={(text: string) => text}
               parse={(text: string) => text}
@@ -126,6 +127,8 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
             />
             <span>at</span>
             <Coordinates x={shape.x} y={shape.y} onChange={(x, y) => onChange({ ...shape, x, y })} />
+            <span>size</span>
+            <NumberField value={shape.size} min={0} onChange={(size) => onChange({ ...shape, size })} />
           </>
         );
     }
