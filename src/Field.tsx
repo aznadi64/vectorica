@@ -6,9 +6,10 @@ type FieldProps<T> = {
   parse: (text: string) => T | null;
   onChange: (value: T) => void;
   onKeyDown?: (event: React.KeyboardEvent) => void;
+  multiline?: boolean;
 };
 
-export function Field<T>({ value, format, parse, onChange, onKeyDown }: FieldProps<T>) {
+export function Field<T>({ value, format, parse, onChange, onKeyDown, multiline = false }: FieldProps<T>) {
   const [text, setText] = useState(format(value));
   const [previous, setPrevious] = useState(value);
 
@@ -20,7 +21,7 @@ export function Field<T>({ value, format, parse, onChange, onKeyDown }: FieldPro
     }
   }
 
-  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleChange(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     setText(event.target.value);
     const parsed = parse(event.target.value);
     if (parsed !== null) {
@@ -28,16 +29,15 @@ export function Field<T>({ value, format, parse, onChange, onKeyDown }: FieldPro
     }
   }
 
-  return (
-    <input
-      type="text"
-      className={parse(text) === null ? 'invalid' : undefined}
-      value={text}
-      spellCheck={false}
-      onChange={handleChange}
-      onKeyDown={onKeyDown}
-    />
-  );
+  const props = {
+    className: parse(text) === null ? 'invalid' : undefined,
+    value: text,
+    spellCheck: false,
+    onChange: handleChange,
+    onKeyDown,
+  };
+
+  return multiline ? <textarea rows={1} {...props} /> : <input type="text" {...props} />;
 }
 
 type NumberFieldProps = {

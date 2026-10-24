@@ -107,6 +107,7 @@ export default function ShapeItem({ shape, foreground, dragging, onChange, onDel
       case 'function':
         return (
           <Field
+            multiline
             value={shape.expression}
             format={(expression: string) => expression}
             parse={(text: string) => (tryParse(text) === null ? null : text)}

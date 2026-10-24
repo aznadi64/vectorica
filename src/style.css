@@ -39,7 +39,8 @@ body.grabbing * {
 }
 
 button,
-input {
+input,
+textarea {
   border: 1px solid transparent;
   background: none;
   color: inherit;
@@ -82,7 +83,8 @@ button {
   }
 }
 
-input[type='text'] {
+input[type='text'],
+textarea {
   field-sizing: content;
   border: none;
   border-radius: 2px;
@@ -98,6 +100,11 @@ input[type='text'] {
   &.invalid {
     outline: 2px solid var(--error);
   }
+}
+
+textarea {
+  flex: 1 1 0;
+  resize: none;
 }
 
 input[type='color'] {
