@@ -1,5 +1,6 @@
 import { Field, NumberField } from './Field';
 import Icon from './Icon';
+import { tryLayoutMath } from './math/layout';
 import { tryParse } from './parser';
 import type { Coord, Primitive } from './types';
 
@@ -129,7 +130,7 @@ export default function PrimitiveItem({
               multiline
               value={primitive.text}
               format={(text: string) => text}
-              parse={(text: string) => text}
+              parse={(text: string) => (tryLayoutMath(text) === null ? null : text)}
               onChange={(text) => onChange({ ...primitive, text })}
             />
             <span>at</span>

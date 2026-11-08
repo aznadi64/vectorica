@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "glyphs": ".venv/bin/python scripts/glyphs.py"
   },
   "dependencies": {
     "react": "^19.3.1",

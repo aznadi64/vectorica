@@ -1,4 +1,5 @@
-import type { Ref } from 'react';
+import { useMemo, type Ref } from 'react';
+import { tryLayoutMath, type LayoutItem } from './math/layout';
 import { tryParse } from './parser';
 import type { PLOT_COLORS, Theme } from './theme';
 import type { Canvas, Coord, Primitive } from './types';
@@ -44,6 +45,53 @@ function Vector({ x1, y1, x2, y2, color }: VectorProps) {
     <g stroke={color}>
       <line x1={x1} y1={y1} x2={baseX} y2={baseY} />
       <polygon points={arrow.join(' ')} fill={color} stroke="none" />
+    </g>
+  );
+}
+
+const toFlippedPoints = (list: Coord[]) => list.map(([x, y]) => `${x},${-y}`).join(' ');
+
+function renderLayoutItem(item: LayoutItem, key: number, color: string) {
+  switch (item.type) {
+    case 'glyph':
+      return <path key={key} d={item.path} transform={`translate(${item.x} ${-item.y}) scale(${item.size / 1000})`} />;
+    case 'rect':
+      return <rect key={key} x={item.x} y={-(item.y + item.height)} width={item.width} height={item.height} />;
+    case 'polygon':
+      return <polygon key={key} points={toFlippedPoints(item.points)} />;
+    case 'polyline':
+      return (
+        <polyline
+          key={key}
+          points={toFlippedPoints(item.points)}
+          fill="none"
+          stroke={color}
+          strokeWidth={item.thickness}
+        />
+      );
+  }
+}
+
+type LabelProps = {
+  text: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  color: string;
+};
+
+function Label({ text, x, y, fontSize, color }: LabelProps) {
+  const box = useMemo(() => tryLayoutMath(text), [text]);
+  if (box === null) {
+    return null;
+  }
+
+  const left = x - (box.width / 2) * fontSize;
+  const baseline = y + ((box.height - box.depth) / 2) * fontSize;
+
+  return (
+    <g transform={`translate(${left} ${baseline}) scale(${fontSize})`} fill={color} stroke="none">
+      {box.items.map((item, index) => renderLayoutItem(item, index, color))}
     </g>
   );
 }
@@ -158,9 +206,14 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
 
       case 'label':
         return (
-          <text key={id} x={X(primitive.x)} y={Y(primitive.y)} fontSize={primitive.size} fill={color}>
-            {primitive.text}
-          </text>
+          <Label
+            key={id}
+            text={primitive.text}
+            x={X(primitive.x)}
+            y={Y(primitive.y)}
+            fontSize={primitive.size}
+            color={color}
+          />
         );
     }
   }
@@ -186,9 +239,6 @@ export default function Plot({ canvas, colors, ref }: PlotProps) {
       strokeWidth={1}
       strokeLinecap="round"
       strokeLinejoin="round"
-      fontFamily="'Times New Roman', serif"
-      textAnchor="middle"
-      dominantBaseline="central"
     >
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
