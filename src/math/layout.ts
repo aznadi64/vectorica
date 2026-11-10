@@ -1,6 +1,6 @@
 import type { Coord } from '../types';
 import { ITALIC, UPRIGHT } from './glyphs';
-import { parseMath, type Kind, type MathNode, type NodeOf } from './parse';
+import { parseMath, SPACE_WIDTH, type Kind, type MathNode, type NodeOf } from './parse';
 
 export type LayoutItem =
   | { type: 'glyph'; path: string; x: number; y: number; size: number }
@@ -53,6 +53,7 @@ const cramp = (style: Style): Style => ({ ...style, cramped: true });
 // (cmex10, cmex7), as copied in KaTeX's fontMetrics.ts.
 const METRICS = {
   xHeight: [0.431, 0.431, 0.431],
+  quad: [1, 1.171, 1.472],
   num1: [0.677, 0.732, 0.925],
   num2: [0.394, 0.384, 0.387],
   denom1: [0.686, 0.752, 1.025],
@@ -79,6 +80,8 @@ const METRICS_COLUMN: Record<Level, number> = {
 const size = (style: Style) => SIZES[style.level];
 
 const metric = (name: keyof typeof METRICS, style: Style) => METRICS[name][METRICS_COLUMN[style.level]] * size(style);
+
+const mu = (count: number, style: Style) => (count / 18) * metric('quad', style);
 
 const SCRIPT_SPACE = 0.05;
 const NULL_DELIMITER = 0.12;
@@ -133,14 +136,15 @@ function append(target: Box, box: Box) {
   target.width += box.width;
 }
 
-function glyph(char: string, font: 'upright' | 'italic', scale: number): Box {
+function glyph(char: string, font: 'upright' | 'italic', scale: number, mode: 'math' | 'text' = 'math'): Box {
   const table = font === 'italic' ? ITALIC : UPRIGHT;
 
   if (!Object.hasOwn(table, char)) {
     throw new Error(`Unsupported character "${char}"`);
   }
 
-  const [width, height, depth, italic, path] = table[char];
+  const [width, height, depth, fontItalic, path] = table[char];
+  const italic = mode === 'math' ? fontItalic : 0;
 
   const toEms = (thousandths: number) => (thousandths / 1000) * scale;
 
@@ -153,16 +157,16 @@ function glyph(char: string, font: 'upright' | 'italic', scale: number): Box {
   };
 }
 
-function word(text: string, scale: number): Box {
+function word(node: NodeOf<'word'>, scale: number): Box {
   const box = empty();
 
-  for (const char of text) {
+  for (const char of node.text) {
     if (char === ' ') {
-      box.width += scale / 3;
+      box.width += SPACE_WIDTH * scale;
       continue;
     }
 
-    append(box, glyph(char, 'upright', scale));
+    append(box, glyph(char, 'upright', scale, node.mode));
   }
 
   return box;
@@ -175,8 +179,6 @@ function kindOf(node: MathNode): Kind {
       return node.kind;
     case 'scripts':
       return kindOf(node.base);
-    case 'frac':
-      return 'inner';
     default:
       return 'ord';
   }
@@ -199,7 +201,7 @@ function kinds(nodes: MathNode[]): (Kind | null)[] {
     const next = nodes.slice(index + 1).find((node) => node.type !== 'space');
 
     const hasNoLeftOperand = BEFORE_NO_LEFT_OPERAND.includes(previous);
-    const hasNoRightOperand = next !== undefined && AFTER_NO_RIGHT_OPERAND.includes(kindOf(next));
+    const hasNoRightOperand = next === undefined || AFTER_NO_RIGHT_OPERAND.includes(kindOf(next));
 
     result.push(kind === 'bin' && (hasNoLeftOperand || hasNoRightOperand) ? 'ord' : kind);
   });
@@ -217,7 +219,7 @@ function row(nodes: MathNode[], style: Style): Box {
     const kind = nodeKinds[index];
 
     if (previous && kind) {
-      box.width += ((spacing[previous]?.[kind] ?? 0) / 18) * size(style);
+      box.width += mu(spacing[previous]?.[kind] ?? 0, style);
     }
 
     const part = layoutNode(node, style);
@@ -361,7 +363,7 @@ function sqrt(node: NodeOf<'sqrt'>, style: Style): Box {
 
   const box = empty();
   box.width = sign + body.width;
-  box.height = top;
+  box.height = top + ruleWidth;
   box.depth = -bottom;
 
   box.items.push({
@@ -416,14 +418,25 @@ function vec(node: NodeOf<'vec'>, style: Style): Box {
   return box;
 }
 
+function spaceWidth(node: NodeOf<'space'>, style: Style): number {
+  switch (node.unit) {
+    case 'mu':
+      return mu(node.width, style);
+    case 'em':
+      return node.width * size(style);
+    case 'quad':
+      return node.width;
+  }
+}
+
 function layoutNode(node: MathNode, style: Style): Box {
   switch (node.type) {
     case 'symbol':
       return glyph(node.char, node.font, size(style));
     case 'word':
-      return word(node.text, size(style));
+      return word(node, size(style));
     case 'space':
-      return { ...empty(), width: node.width * size(style) };
+      return { ...empty(), width: spaceWidth(node, style) };
     case 'group':
       return row(node.children, style);
     case 'scripts':

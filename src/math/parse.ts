@@ -4,8 +4,8 @@ export type Kind = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close' | 'punct' | '
 
 export type MathNode =
   | { type: 'symbol'; char: string; font: Font; kind: Kind }
-  | { type: 'word'; text: string; kind: Kind }
-  | { type: 'space'; width: number }
+  | { type: 'word'; text: string; kind: Kind; mode: 'math' | 'text' }
+  | { type: 'space'; width: number; unit: SpaceUnit }
   | { type: 'group'; children: MathNode[] }
   | { type: 'scripts'; base: MathNode; sup: MathNode | null; sub: MathNode | null }
   | { type: 'frac'; numerator: MathNode; denominator: MathNode }
@@ -79,8 +79,8 @@ const SYMBOLS: Record<string, [string, Kind]> = {
   infty: ['∞', 'ord'],
   partial: ['∂', 'ord'],
   nabla: ['∇', 'ord'],
-  ldots: ['…', 'ord'],
-  dots: ['…', 'ord'],
+  ldots: ['…', 'inner'],
+  dots: ['…', 'inner'],
   '{': ['{', 'open'],
   '}': ['}', 'close'],
   cdot: ['⋅', 'bin'],
@@ -124,14 +124,18 @@ const FUNCTIONS = [
   'gcd',
 ];
 
-const SPACES: Record<string, number> = {
-  ',': 3 / 18,
-  ':': 4 / 18,
-  ';': 5 / 18,
-  '!': -3 / 18,
-  ' ': 1 / 3,
-  quad: 1,
-  qquad: 2,
+export const SPACE_WIDTH = 0.25;
+
+type SpaceUnit = 'mu' | 'em' | 'quad';
+
+const SPACES: Record<string, [width: number, unit: SpaceUnit]> = {
+  ',': [3, 'mu'],
+  ':': [4, 'mu'],
+  ';': [5, 'mu'],
+  '!': [-3, 'mu'],
+  ' ': [SPACE_WIDTH, 'em'],
+  quad: [1, 'quad'],
+  qquad: [2, 'quad'],
 };
 
 // Matched in this order:
@@ -209,7 +213,7 @@ export function parseMath(input: string): MathNode {
     }
 
     if (primes) {
-      const prime: MathNode = { type: 'word', text: primes, kind: 'ord' };
+      const prime: MathNode = { type: 'word', text: primes, kind: 'ord', mode: 'math' };
       sup = sup ? { type: 'group', children: [prime, sup] } : prime;
     }
 
@@ -231,7 +235,7 @@ export function parseMath(input: string): MathNode {
     return atom();
   }
 
-  function text(): MathNode {
+  function text(mode: 'math' | 'text'): MathNode {
     expect('{');
 
     let result = '';
@@ -245,7 +249,7 @@ export function parseMath(input: string): MathNode {
     }
 
     i++;
-    return { type: 'word', text: result, kind: 'ord' };
+    return { type: 'word', text: result, kind: 'ord', mode };
   }
 
   function atom(): MathNode {
@@ -286,11 +290,12 @@ export function parseMath(input: string): MathNode {
     }
 
     if (Object.hasOwn(SPACES, name)) {
-      return { type: 'space', width: SPACES[name] };
+      const [width, unit] = SPACES[name];
+      return { type: 'space', width, unit };
     }
 
     if (FUNCTIONS.includes(name)) {
-      return { type: 'word', text: name, kind: 'op' };
+      return { type: 'word', text: name, kind: 'op', mode: 'math' };
     }
 
     switch (name) {
@@ -301,8 +306,9 @@ export function parseMath(input: string): MathNode {
       case 'vec':
         return { type: 'vec', body: argument() };
       case 'text':
+        return text('text');
       case 'mathrm':
-        return text();
+        return text('math');
     }
 
     throw new Error(`Unknown command "${token}"`);

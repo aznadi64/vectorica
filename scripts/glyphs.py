@@ -5,7 +5,6 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -35,6 +34,10 @@ def read_metrics(package):
     return ast.literal_eval(body)
 
 
+def thousandths(ems):
+    return f"{round(ems * 1000, 2):g}"
+
+
 def table(name, font_path, chars, metrics):
     font = TTFont(font_path)
     cmap = font.getBestCmap()
@@ -54,18 +57,12 @@ def table(name, font_path, chars, metrics):
             raise SystemExit(f"{font_path.name} has no glyph for {char!r}")
 
         glyph = glyphs[glyph_name]
-
-        bounds = BoundsPen(glyphs)
-        glyph.draw(bounds)
-        _, bottom, _, top = bounds.bounds or (0, 0, 0, 0)
-        height = round(max(0, top) * scale)
-        depth = round(max(0, -bottom) * scale)
-        italic = 0
-
         code_point = str(ord(char))
 
-        if code_point in metrics:
-            depth, height, italic, _, _ = (round(value * 1000) for value in metrics[code_point])
+        if code_point not in metrics:
+            raise SystemExit(f"KaTeX has no metrics for {char!r} in {font_path.name}")
+
+        depth, height, italic, _, _ = metrics[code_point]
 
         # We flip y so the paths are in SVG coordinates with the baseline at y = 0.
         pen = SVGPathPen(glyphs, ntos=lambda value: str(round(value)))
@@ -73,7 +70,10 @@ def table(name, font_path, chars, metrics):
 
         key = json.dumps(char, ensure_ascii=False)
         path = json.dumps(pen.getCommands())
-        entries.append(f"  {key}: [{round(glyph.width * scale)}, {height}, {depth}, {italic}, {path}],")
+        width = str(round(glyph.width * scale))
+        dimensions = [width, thousandths(height), thousandths(depth), thousandths(italic)]
+        dimensions_text = ", ".join(dimensions)
+        entries.append(f"  {key}: [{dimensions_text}, {path}],")
 
     header = f"// prettier-ignore\nexport const {name}: Record<string, Glyph> = "
     return header + "{\n" + "\n".join(entries) + "\n};"
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
     metrics = read_metrics(package)
 
     tables = [
-        table("UPRIGHT", fonts / "KaTeX_Main-Regular.ttf", UPRIGHT, {}),
+        table("UPRIGHT", fonts / "KaTeX_Main-Regular.ttf", UPRIGHT, metrics["Main-Regular"]),
         table("ITALIC", fonts / "KaTeX_Math-Italic.ttf", ITALIC, metrics["Math-Italic"]),
     ]
 
