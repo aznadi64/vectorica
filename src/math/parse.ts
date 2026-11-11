@@ -5,6 +5,7 @@ export type Kind = 'ord' | 'op' | 'bin' | 'rel' | 'open' | 'close' | 'punct' | '
 export type MathNode =
   | { type: 'symbol'; char: string; font: Font; kind: Kind }
   | { type: 'word'; text: string; kind: Kind; mode: 'math' | 'text' }
+  | { type: 'operator'; text: string; symbol: boolean; limits: boolean }
   | { type: 'space'; width: number; unit: SpaceUnit }
   | { type: 'group'; children: MathNode[] }
   | { type: 'scripts'; base: MathNode; sup: MathNode | null; sub: MathNode | null }
@@ -101,6 +102,12 @@ const SYMBOLS: Record<string, [string, Kind]> = {
   in: ['∈', 'rel'],
 };
 
+const OPERATORS: Record<string, [symbol: string, limits: boolean]> = {
+  int: ['∫', false],
+  sum: ['∑', true],
+  prod: ['∏', true],
+};
+
 const FUNCTIONS = [
   'sin',
   'cos',
@@ -117,12 +124,9 @@ const FUNCTIONS = [
   'exp',
   'ln',
   'log',
-  'lim',
-  'max',
-  'min',
-  'det',
-  'gcd',
 ];
+
+const FUNCTIONS_WITH_LIMITS = ['lim', 'max', 'min', 'det', 'gcd'];
 
 export const SPACE_WIDTH = 0.25;
 
@@ -294,8 +298,17 @@ export function parseMath(input: string): MathNode {
       return { type: 'space', width, unit };
     }
 
+    if (Object.hasOwn(OPERATORS, name)) {
+      const [symbol, limits] = OPERATORS[name];
+      return { type: 'operator', text: symbol, symbol: true, limits };
+    }
+
     if (FUNCTIONS.includes(name)) {
-      return { type: 'word', text: name, kind: 'op', mode: 'math' };
+      return { type: 'operator', text: name, symbol: false, limits: false };
+    }
+
+    if (FUNCTIONS_WITH_LIMITS.includes(name)) {
+      return { type: 'operator', text: name, symbol: false, limits: true };
     }
 
     switch (name) {

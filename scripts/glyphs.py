@@ -17,6 +17,8 @@ LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 UPRIGHT = LATIN + "0123456789" + "ΓΔΘΛΞΠΣΥΦΨΩ" + "+−=<>()[]{}|,.:;!?'/*±×÷⋅→←↔⇒≤≥≈∞∂∇∈…′"
 ITALIC = LATIN + "αβγδεζηθικλμνξοπρστυφχψωϑϕϵ"
 
+OPERATORS = "∫∑∏"
+
 
 def download_katex(dst):
     command = ["npm", "pack", f"katex@{KATEX_VERSION}", "--pack-destination", dst]
@@ -146,6 +148,8 @@ with tempfile.TemporaryDirectory() as tmp:
     tables = [
         table("UPRIGHT", fonts / "KaTeX_Main-Regular.ttf", UPRIGHT, metrics["Main-Regular"]),
         table("ITALIC", fonts / "KaTeX_Math-Italic.ttf", ITALIC, metrics["Math-Italic"]),
+        table("SMALL_OPERATORS", fonts / "KaTeX_Size1-Regular.ttf", OPERATORS, metrics["Size1-Regular"]),
+        table("LARGE_OPERATORS", fonts / "KaTeX_Size2-Regular.ttf", OPERATORS, metrics["Size2-Regular"]),
     ]
 
 OUTPUT.write_text(

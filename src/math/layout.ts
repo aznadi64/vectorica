@@ -1,5 +1,5 @@
 import type { Coord } from '../types';
-import { ITALIC, UPRIGHT } from './glyphs';
+import { ITALIC, LARGE_OPERATORS, SMALL_OPERATORS, UPRIGHT } from './glyphs';
 import { parseMath, SPACE_WIDTH, type Kind, type MathNode, type NodeOf } from './parse';
 
 export type LayoutItem =
@@ -68,6 +68,11 @@ const METRICS = {
   axisHeight: [0.25, 0.25, 0.25],
   ruleThickness: [0.04, 0.049, 0.049],
   sqrtRuleThickness: [0.04, 0.04, 0.04], // KaTeX's own
+  bigOpSpacing1: [0.111, 0.111, 0.111],
+  bigOpSpacing2: [0.166, 0.166, 0.166],
+  bigOpSpacing3: [0.2, 0.2, 0.2],
+  bigOpSpacing4: [0.6, 0.611, 0.611],
+  bigOpSpacing5: [0.1, 0.143, 0.143],
 };
 
 const METRICS_COLUMN: Record<Level, number> = {
@@ -136,8 +141,17 @@ function append(target: Box, box: Box) {
   target.width += box.width;
 }
 
-function glyph(char: string, font: 'upright' | 'italic', scale: number, mode: 'math' | 'text' = 'math'): Box {
-  const table = font === 'italic' ? ITALIC : UPRIGHT;
+const GLYPH_TABLES = {
+  upright: UPRIGHT,
+  italic: ITALIC,
+  smallOperator: SMALL_OPERATORS,
+  largeOperator: LARGE_OPERATORS,
+};
+
+type GlyphFont = keyof typeof GLYPH_TABLES;
+
+function glyph(char: string, font: GlyphFont, scale: number, mode: 'math' | 'text' = 'math'): Box {
+  const table = GLYPH_TABLES[font];
 
   if (!Object.hasOwn(table, char)) {
     throw new Error(`Unsupported character "${char}"`);
@@ -157,16 +171,16 @@ function glyph(char: string, font: 'upright' | 'italic', scale: number, mode: 'm
   };
 }
 
-function word(node: NodeOf<'word'>, scale: number): Box {
+function word(text: string, mode: 'math' | 'text', scale: number): Box {
   const box = empty();
 
-  for (const char of node.text) {
+  for (const char of text) {
     if (char === ' ') {
       box.width += SPACE_WIDTH * scale;
       continue;
     }
 
-    append(box, glyph(char, 'upright', scale, node.mode));
+    append(box, glyph(char, 'upright', scale, mode));
   }
 
   return box;
@@ -177,6 +191,8 @@ function kindOf(node: MathNode): Kind {
     case 'symbol':
     case 'word':
       return node.kind;
+    case 'operator':
+      return 'op';
     case 'scripts':
       return kindOf(node.base);
     default:
@@ -243,6 +259,10 @@ function isCharacter(node: MathNode): boolean {
 }
 
 function scripts(node: NodeOf<'scripts'>, style: Style): Box {
+  if (node.base.type === 'operator' && node.base.limits && style.level === DISPLAY) {
+    return limits(node.base, node.sup, node.sub, style);
+  }
+
   const base = layoutNode(node.base, style);
   const supStyle = sup(style);
   const subStyle = sub(style);
@@ -290,12 +310,70 @@ function scripts(node: NodeOf<'scripts'>, style: Style): Box {
   }
 
   if (subBox) {
-    const pullBack = node.base.type === 'symbol' ? base.italic : 0;
+    const isSymbol = node.base.type === 'symbol' || (node.base.type === 'operator' && node.base.symbol);
+    const pullBack = isSymbol ? base.italic : 0;
     place(box, subBox, base.width - pullBack, -subShift);
     width = Math.max(width, subBox.width - pullBack + SCRIPT_SPACE);
   }
 
   box.width += width;
+  return box;
+}
+
+function operatorBase(node: NodeOf<'operator'>, style: Style) {
+  if (!node.symbol) {
+    const base = word(node.text, 'math', size(style));
+    return { base, raise: 0 };
+  }
+
+  const font = style.level === DISPLAY ? 'largeOperator' : 'smallOperator';
+  const base = glyph(node.text, font, size(style));
+  const center = (base.height - base.depth) / 2;
+  const raise = metric('axisHeight', style) - center;
+
+  return { base, raise };
+}
+
+function operator(node: NodeOf<'operator'>, style: Style): Box {
+  const { base, raise } = operatorBase(node, style);
+  const items = base.items.map((item) => move(item, 0, raise));
+  return { ...base, items };
+}
+
+function limits(node: NodeOf<'operator'>, upper: MathNode | null, lower: MathNode | null, style: Style): Box {
+  const { base, raise } = operatorBase(node, style);
+
+  const parts: [Box, number][] = [[base, raise]];
+
+  if (upper) {
+    const upperBox = layoutNode(upper, sup(style));
+    const gap = Math.max(metric('bigOpSpacing1', style), metric('bigOpSpacing3', style) - upperBox.depth);
+    const baseline = raise + base.height + gap + upperBox.depth;
+    parts.push([upperBox, baseline]);
+  }
+
+  if (lower) {
+    const lowerBox = layoutNode(lower, sub(style));
+    const gap = Math.max(metric('bigOpSpacing2', style), metric('bigOpSpacing4', style) - lowerBox.height);
+    const baseline = raise - base.depth - gap - lowerBox.height;
+    parts.push([lowerBox, baseline]);
+  }
+
+  const box = empty();
+  box.width = Math.max(...parts.map(([part]) => part.width));
+
+  for (const [part, baseline] of parts) {
+    place(box, part, (box.width - part.width) / 2, baseline);
+  }
+
+  if (upper) {
+    box.height += metric('bigOpSpacing5', style);
+  }
+
+  if (lower) {
+    box.depth += metric('bigOpSpacing5', style);
+  }
+
   return box;
 }
 
@@ -434,7 +512,9 @@ function layoutNode(node: MathNode, style: Style): Box {
     case 'symbol':
       return glyph(node.char, node.font, size(style));
     case 'word':
-      return word(node, size(style));
+      return word(node.text, node.mode, size(style));
+    case 'operator':
+      return operator(node, style);
     case 'space':
       return { ...empty(), width: spaceWidth(node, style) };
     case 'group':
