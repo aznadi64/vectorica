@@ -5,7 +5,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.basePen import BasePen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
@@ -32,6 +32,65 @@ def read_metrics(package):
     data = (package / "src" / "fontMetricsData.js").read_text()
     body = data[data.index("export default") + len("export default") :].strip().removesuffix(";")
     return ast.literal_eval(body)
+
+
+def numbers_text(numbers):
+    text = str(numbers[0])
+
+    for number in numbers[1:]:
+        separator = "" if number < 0 else " "
+        text += separator + str(number)
+
+    return text
+
+
+class RelativePathPen(BasePen):
+    def __init__(self, glyph_set):
+        super().__init__(glyph_set)
+        self.commands = []
+        self.position = (0, 0)
+        self.contour_start = (0, 0)
+
+    def add(self, command, *points):
+        start_x, start_y = self.position
+        rounded_points = [(round(x), round(y)) for x, y in points]
+        offsets = []
+
+        for x, y in rounded_points:
+            offsets += [x - start_x, y - start_y]
+
+        self.commands.append(command + numbers_text(offsets))
+        self.position = rounded_points[-1]
+
+    def _moveTo(self, pt):
+        self.add("m", pt)
+        self.contour_start = self.position
+
+    def _lineTo(self, pt):
+        start_x, start_y = self.position
+        x, y = round(pt[0]), round(pt[1])
+
+        if y == start_y:
+            self.commands.append(f"h{x - start_x}")
+            self.position = (x, y)
+        elif x == start_x:
+            self.commands.append(f"v{y - start_y}")
+            self.position = (x, y)
+        else:
+            self.add("l", pt)
+
+    def _qCurveToOne(self, pt1, pt2):
+        self.add("q", pt1, pt2)
+
+    def _curveToOne(self, pt1, pt2, pt3):
+        self.add("c", pt1, pt2, pt3)
+
+    def _closePath(self):
+        self.commands.append("z")
+        self.position = self.contour_start
+
+    def path(self):
+        return "".join(self.commands)
 
 
 def thousandths(ems):
@@ -65,11 +124,11 @@ def table(name, font_path, chars, metrics):
         depth, height, italic, _, _ = metrics[code_point]
 
         # We flip y so the paths are in SVG coordinates with the baseline at y = 0.
-        pen = SVGPathPen(glyphs, ntos=lambda value: str(round(value)))
+        pen = RelativePathPen(glyphs)
         glyph.draw(TransformPen(pen, (scale, 0, 0, -scale, 0, 0)))
 
         key = json.dumps(char, ensure_ascii=False)
-        path = json.dumps(pen.getCommands())
+        path = json.dumps(pen.path())
         width = str(round(glyph.width * scale))
         dimensions = [width, thousandths(height), thousandths(depth), thousandths(italic)]
         dimensions_text = ", ".join(dimensions)
