@@ -51,7 +51,7 @@ function Vector({ x1, y1, x2, y2, color }: VectorProps) {
 
 const toFlippedPoints = (list: Coord[]) => list.map(([x, y]) => `${x},${-y}`).join(' ');
 
-function renderLayoutItem(item: LayoutItem, key: number, color: string) {
+function renderLayoutItem(item: LayoutItem, key: number) {
   switch (item.type) {
     case 'glyph':
       return <path key={key} d={item.path} transform={`translate(${item.x} ${-item.y}) scale(${item.size / 1000})`} />;
@@ -59,16 +59,6 @@ function renderLayoutItem(item: LayoutItem, key: number, color: string) {
       return <rect key={key} x={item.x} y={-(item.y + item.height)} width={item.width} height={item.height} />;
     case 'polygon':
       return <polygon key={key} points={toFlippedPoints(item.points)} />;
-    case 'polyline':
-      return (
-        <polyline
-          key={key}
-          points={toFlippedPoints(item.points)}
-          fill="none"
-          stroke={color}
-          strokeWidth={item.thickness}
-        />
-      );
   }
 }
 
@@ -91,7 +81,7 @@ function Label({ text, x, y, fontSize, color }: LabelProps) {
 
   return (
     <g transform={`translate(${left} ${baseline}) scale(${fontSize})`} fill={color} stroke="none">
-      {box.items.map((item, index) => renderLayoutItem(item, index, color))}
+      {box.items.map((item, index) => renderLayoutItem(item, index))}
     </g>
   );
 }

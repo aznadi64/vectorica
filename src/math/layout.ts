@@ -1,12 +1,12 @@
 import type { Coord } from '../types';
 import { ITALIC, LARGE_OPERATORS, SMALL_OPERATORS, UPRIGHT } from './glyphs';
 import { parseMath, SPACE_WIDTH, type Kind, type MathNode, type NodeOf } from './parse';
+import { surd } from './surds';
 
 export type LayoutItem =
   | { type: 'glyph'; path: string; x: number; y: number; size: number }
   | { type: 'rect'; x: number; y: number; width: number; height: number }
-  | { type: 'polygon'; points: Coord[] }
-  | { type: 'polyline'; points: Coord[]; thickness: number };
+  | { type: 'polygon'; points: Coord[] };
 
 export type Box = {
   width: number;
@@ -67,7 +67,6 @@ const METRICS = {
   subDrop: [0.05, 0.071, 0.1],
   axisHeight: [0.25, 0.25, 0.25],
   ruleThickness: [0.04, 0.049, 0.049],
-  sqrtRuleThickness: [0.04, 0.04, 0.04], // KaTeX's own
   bigOpSpacing1: [0.111, 0.111, 0.111],
   bigOpSpacing2: [0.166, 0.166, 0.166],
   bigOpSpacing3: [0.2, 0.2, 0.2],
@@ -90,7 +89,6 @@ const mu = (count: number, style: Style) => (count / 18) * metric('quad', style)
 
 const SCRIPT_SPACE = 0.05;
 const NULL_DELIMITER = 0.12;
-const SQRT_WIDTH = 0.833;
 const VEC_MIN_WIDTH = 0.7;
 const VEC_GAP = 0.2;
 const VEC_INSET = 0.08;
@@ -125,7 +123,6 @@ function move(item: LayoutItem, dx: number, dy: number): LayoutItem {
     case 'rect':
       return { ...item, x: item.x + dx, y: item.y + dy };
     case 'polygon':
-    case 'polyline':
       return { ...item, points: item.points.map(([x, y]) => [x + dx, y + dy]) };
   }
 }
@@ -419,44 +416,42 @@ function frac(node: NodeOf<'frac'>, style: Style): Box {
 }
 
 function sqrt(node: NodeOf<'sqrt'>, style: Style): Box {
+  const scale = size(style);
   const body = layoutNode(node.body, cramp(style));
+
+  const bodyHeight = body.height === 0 ? metric('xHeight', style) : body.height;
+  const bodySize = bodyHeight + body.depth;
 
   const theta = metric('ruleThickness', style);
   const phi = style.level === DISPLAY ? metric('xHeight', style) : theta;
-  const ruleWidth = metric('sqrtRuleThickness', style);
   let clearance = theta + phi / 4;
 
-  const total = body.height + body.depth;
-  const signHeight = Math.max(total + clearance + theta, size(style));
-  const signDepth = signHeight - ruleWidth;
+  const sign = surd((bodySize + clearance + theta) / scale, scale);
+  const signDepth = sign.height - sign.ruleWidth;
 
-  if (signDepth > total + clearance) {
-    clearance = (clearance + signDepth - total) / 2;
+  if (signDepth > bodySize + clearance) {
+    clearance = (clearance + signDepth - bodySize) / 2;
   }
 
-  const top = body.height + clearance + ruleWidth;
-  const bottom = top - signHeight;
-  const line = top - ruleWidth / 2;
-  const sign = SQRT_WIDTH * size(style);
+  const top = bodyHeight + clearance + sign.ruleWidth;
+  const bottom = top - sign.height;
 
   const box = empty();
-  box.width = sign + body.width;
-  box.height = top + ruleWidth;
+  box.width = Math.max(sign.advance + body.width, sign.minWidth);
+  box.height = top + sign.ruleWidth;
   box.depth = -bottom;
 
+  const lineEnd = box.width / sign.unit;
+
   box.items.push({
-    type: 'polyline',
-    thickness: ruleWidth,
-    points: [
-      [0.1 * sign, bottom + 0.45 * signHeight],
-      [0.25 * sign, bottom + 0.52 * signHeight],
-      [0.5 * sign, bottom],
-      [0.95 * sign, line],
-      [box.width, line],
-    ],
+    type: 'glyph',
+    path: sign.path(lineEnd),
+    x: 0,
+    y: bottom + sign.svgHeight,
+    size: 1000 * sign.unit,
   });
 
-  place(box, body, sign, 0);
+  place(box, body, sign.advance, 0);
   return box;
 }
 

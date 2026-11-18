@@ -156,6 +156,8 @@ export function parseMath(input: string): MathNode {
   const tokens = tokenize(input);
   let i = 0;
 
+  let latinFont: Font = 'italic';
+
   const isSpace = (token: string | undefined) => token !== undefined && /^\s+$/.test(token);
 
   function peek() {
@@ -239,7 +241,7 @@ export function parseMath(input: string): MathNode {
     return atom();
   }
 
-  function text(mode: 'math' | 'text'): MathNode {
+  function text(): MathNode {
     expect('{');
 
     let result = '';
@@ -253,7 +255,17 @@ export function parseMath(input: string): MathNode {
     }
 
     i++;
-    return { type: 'word', text: result, kind: 'ord', mode };
+    return { type: 'word', text: result, kind: 'ord', mode: 'text' };
+  }
+
+  function mathrm(): MathNode {
+    const outerFont = latinFont;
+    latinFont = 'upright';
+    const body = argument();
+    latinFont = outerFont;
+
+    const isOneAtom = body.type === 'group' && body.children.length === 1;
+    return isOneAtom ? body.children[0] : body;
   }
 
   function atom(): MathNode {
@@ -266,7 +278,7 @@ export function parseMath(input: string): MathNode {
     }
 
     if (/^[a-zA-Z]$/.test(token)) {
-      return { type: 'symbol', char: token, font: 'italic', kind: 'ord' };
+      return { type: 'symbol', char: token, font: latinFont, kind: 'ord' };
     }
 
     if (/^\d$/.test(token)) {
@@ -315,13 +327,17 @@ export function parseMath(input: string): MathNode {
       case 'frac':
         return { type: 'frac', numerator: argument(), denominator: argument() };
       case 'sqrt':
+        if (peek() === '[') {
+          throw new Error('Roots other than square roots are not supported');
+        }
+
         return { type: 'sqrt', body: argument() };
       case 'vec':
         return { type: 'vec', body: argument() };
       case 'text':
-        return text('text');
+        return text();
       case 'mathrm':
-        return text('math');
+        return mathrm();
     }
 
     throw new Error(`Unknown command "${token}"`);
