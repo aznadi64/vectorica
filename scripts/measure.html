@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Measuring KaTeX</title>
+<link rel="stylesheet" href="package/dist/katex.min.css" />
+<p id="status">Measuring…</p>
+<script type="module">
+  import katex from './package/dist/katex.mjs';
+
+  const FONT_SIZE = '800px';
+
+  function baselineMarker() {
+    const marker = document.createElement('span');
+    marker.style.cssText = 'display: inline-block; width: 0; height: 0; vertical-align: baseline';
+    return marker;
+  }
+
+  function measure(input) {
+    const host = document.createElement('div');
+    host.style.fontSize = FONT_SIZE;
+    document.body.append(host);
+    katex.render(input, host, { displayMode: true, throwOnError: true });
+
+    const em = parseFloat(getComputedStyle(host.querySelector('.katex')).fontSize);
+
+    const parts = host.querySelectorAll('.katex-html > .katex-base');
+    const origin = baselineMarker();
+
+    parts[0].prepend(origin);
+
+    const { left: originLeft, top: baselineTop } = origin.getBoundingClientRect();
+    const toX = (left) => (left - originLeft) / em;
+    const toY = (top) => (baselineTop - top) / em;
+
+    let height = 0;
+    let depth = 0;
+
+    for (const strut of host.querySelectorAll('.katex-strut')) {
+      const strutDepth = -parseFloat(strut.style.verticalAlign || '0');
+      depth = Math.max(depth, strutDepth);
+      height = Math.max(height, parseFloat(strut.style.height) - strutDepth);
+    }
+
+    const textNodes = [];
+    const walker = document.createTreeWalker(host.querySelector('.katex-html'), NodeFilter.SHOW_TEXT);
+
+    while (walker.nextNode()) {
+      textNodes.push(walker.currentNode);
+    }
+
+    const glyphs = [];
+
+    for (const textNode of textNodes) {
+      const marker = baselineMarker();
+      textNode.before(marker);
+      const y = toY(marker.getBoundingClientRect().top);
+      const size = parseFloat(getComputedStyle(textNode.parentElement).fontSize) / em;
+      let offset = 0;
+
+      for (const char of textNode.data) {
+        const range = document.createRange();
+        range.setStart(textNode, offset);
+        offset += char.length;
+        range.setEnd(textNode, offset);
+
+        if (/[\s​]/.test(char)) {
+          continue;
+        }
+
+        glyphs.push([char, toX(range.getBoundingClientRect().left), y, size]);
+      }
+    }
+
+    const rules = [...host.querySelectorAll('.frac-line')].map((line) => {
+      const rect = line.getBoundingClientRect();
+      const lineEm = parseFloat(getComputedStyle(line).fontSize);
+      const thickness = (parseFloat(line.style.borderBottomWidth) * lineEm) / em;
+      return [toX(rect.left), toY(rect.bottom), rect.width / em, thickness];
+    });
+
+    const roots = [...host.querySelectorAll('.sqrt svg path')].map((path) => {
+      const { a: unit, e: left, f: top } = path.getScreenCTM();
+      return [toX(left), toY(top), (unit * 1000) / em];
+    });
+
+    const width = toX(parts[parts.length - 1].getBoundingClientRect().right);
+    host.remove();
+    return { width, height, depth, glyphs, rules, roots };
+  }
+
+  const status = document.getElementById('status');
+
+  try {
+    const inputs = await (await fetch('inputs.json')).json();
+    await Promise.all([...document.fonts].map((font) => font.load()));
+    const results = Object.fromEntries(inputs.map((input) => [input, measure(input)]));
+    await fetch('results', { method: 'POST', body: JSON.stringify({ results }) });
+    status.textContent = 'Done.';
+  } catch (error) {
+    await fetch('results', { method: 'POST', body: JSON.stringify({ error: String(error) }) });
+    status.textContent = String(error);
+  }
+</script>

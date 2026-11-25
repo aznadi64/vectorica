@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "format": "prettier --write .",
-    "glyphs": ".venv/bin/python scripts/glyphs.py"
+    "glyphs": ".venv/bin/python scripts/glyphs.py",
+    "measure": ".venv/bin/python scripts/measure.py"
   },
   "dependencies": {
     "react": "^19.3.1",
